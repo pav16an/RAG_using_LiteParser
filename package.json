@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@llamaindex/liteparse": "^1.1.0",
+    "@tesseract.js-data/eng": "^1.0.0"
+  }
+}

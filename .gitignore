@@ -1,0 +1,24 @@
+# Secrets and local env
+.env
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Node dependencies
+node_modules/
+
+# Local caches
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS/editor noise
+Thumbs.db
+Desktop.ini

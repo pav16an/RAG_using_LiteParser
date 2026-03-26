@@ -1,44 +1,76 @@
-from __future__ import annotations
+"""
+main.py — FastAPI app. Upload a document, get extracted text back.
+No LLM. No chunking. Just LiteParse.
+"""
 
+import logging
 from pathlib import Path
-import shutil
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import JSONResponse
 
-from app.embed import create_index
-from app.query import ask_question
+from app.parser import extract_text
 
-app = FastAPI()
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(title="LiteParse Text Extractor")
+
 DATA_DIR = Path("data")
-index = None
+DATA_DIR.mkdir(exist_ok=True)
+
+# Store last extracted text in memory
+_state: dict = {}
 
 
 @app.get("/")
-def home():
-    return {"message": "RAG API is running"}
+def root():
+    return {"message": "LiteParse text extractor is running"}
 
 
 @app.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
-    global index
+async def upload(file: UploadFile = File(...)):
+    raw = await file.read()
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    file_path = DATA_DIR / file.filename
+    text = extract_text(raw, filename=file.filename)
 
-    with file_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    if not text.strip():
+        raise HTTPException(
+            status_code=422,
+            detail=f"No text could be extracted from '{file.filename}'."
+        )
 
-    try:
-        index = create_index(str(file_path))
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    dest = DATA_DIR / file.filename
+    dest.write_bytes(raw)
 
-    return {"message": "File processed successfully", "source": str(file_path)}
+    _state["filename"] = file.filename
+    _state["text"] = text
+
+    return JSONResponse({
+        "message": "Text extracted successfully",
+        "filename": file.filename,
+        "chars": len(text),
+        "text": text,
+    })
 
 
-@app.get("/query")
-def query(q: str):
-    if index is None:
-        raise HTTPException(status_code=400, detail="Upload a file first.")
+@app.get("/text")
+def get_text():
+    if not _state:
+        raise HTTPException(status_code=404, detail="No document uploaded yet.")
+    return JSONResponse({
+        "filename": _state["filename"],
+        "chars": len(_state["text"]),
+        "text": _state["text"],
+    })
 
-    return ask_question(index, q)
+
+@app.get("/status")
+def status():
+    if not _state:
+        return {"uploaded": False}
+    return {
+        "uploaded": True,
+        "filename": _state["filename"],
+        "chars": len(_state["text"]),
+    }

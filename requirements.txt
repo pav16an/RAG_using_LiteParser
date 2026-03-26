@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-openai
-easyocr
-pillow
 python-multipart
+liteparse
+pillow
+easyocr
